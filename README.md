@@ -104,6 +104,17 @@ Maven Wrapper scripts are not included yet; until they are added, use the instal
 
 Health endpoint: `http://localhost:8080/actuator/health`
 
+## Postman collection
+
+Import these files into Postman:
+
+- [API collection](postman/AI-Trip-War-Room.postman_collection.json)
+- [Local environment template](postman/AI-Trip-War-Room.local.postman_environment.json)
+
+Select **AI Trip War Room — Local** as the active environment. The collection includes a health check and the registration, login, refresh and logout requests. It stores returned access/refresh tokens in the selected local environment. The registration request generates a unique test email on each run, so you can run the collection repeatedly.
+
+Run the requests in order, or use the Collection Runner to execute the full sequence. Start the API and PostgreSQL first.
+
 ## Development status
 
 The initial foundation is in place: Spring Boot application entry point, PostgreSQL development service, Flyway migration, User/Trip/TripMembership entities and repositories, and unit tests for the first domain behavior. GitHub Actions Maven verification is passing.
