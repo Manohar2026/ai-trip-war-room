@@ -57,6 +57,9 @@ public class Trip {
     @Column(name = "invite_code", nullable = false, length = 20)
     private String inviteCode;
 
+    @Column(name = "max_participants", nullable = false)
+    private int maxParticipants = 8;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private TripStatus status = TripStatus.DRAFTING;
@@ -77,6 +80,19 @@ public class Trip {
             String currencyCode,
             String inviteCode
     ) {
+        this(creatorUser, destination, startDate, endDate, totalBudget, currencyCode, inviteCode, 8);
+    }
+
+    public Trip(
+            User creatorUser,
+            String destination,
+            LocalDate startDate,
+            LocalDate endDate,
+            BigDecimal totalBudget,
+            String currencyCode,
+            String inviteCode,
+            int maxParticipants
+    ) {
         this.creatorUser = creatorUser;
         this.leaderUser = creatorUser;
         this.destination = destination;
@@ -85,6 +101,7 @@ public class Trip {
         this.totalBudget = totalBudget;
         this.currencyCode = currencyCode;
         this.inviteCode = inviteCode;
+        this.maxParticipants = maxParticipants;
         this.status = TripStatus.DRAFTING;
     }
 
@@ -137,6 +154,10 @@ public class Trip {
 
     public String getInviteCode() {
         return inviteCode;
+    }
+
+    public int getMaxParticipants() {
+        return maxParticipants;
     }
 
     public TripStatus getStatus() {
