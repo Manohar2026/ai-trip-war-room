@@ -1,6 +1,6 @@
 # Initial Relational Data Model
 
-This is the proposed starting model for PostgreSQL. It will be refined against use cases before the first entity implementation.
+This is the proposed starting model for PostgreSQL. It is refined as each use case is implemented.
 
 ## Main relationships
 
@@ -31,11 +31,15 @@ erDiagram
     TRIP {
         uuid id PK
         uuid creator_user_id FK
+        uuid leader_user_id FK
         varchar destination
         date start_date
         date end_date
         numeric total_budget
+        varchar currency_code
         varchar invite_code UK
+        integer max_participants
+        varchar status
     }
     TRIP_MEMBERSHIP {
         uuid id PK
@@ -75,7 +79,7 @@ erDiagram
 | Table | Responsibility |
 |---|---|
 | `users` | Account identity and password hash |
-| `trips` | Destination, dates, creator, budget and invite code |
+| `trips` | Destination, dates, creator, leader, budget, invite code and participant capacity |
 | `trip_memberships` | User-to-trip membership and trip-specific role |
 | `venues` | Structured destination venue metadata |
 | `venue_dietary_tags` | Dietary tags supported by each venue |
@@ -91,6 +95,7 @@ erDiagram
 
 - Unique user email and unique trip invite code.
 - Unique (`trip_id`, `user_id`) membership.
+- Trip capacity is between 2 and 100 and includes the leader.
 - One vote per user per itinerary item.
 - Unique (`venue_id`, `tag`) dietary tag.
 - Positive venue prices and expense amounts.
@@ -104,4 +109,4 @@ erDiagram
 
 A trip-specific role lives on `trip_memberships`: the same user may be a Leader on one trip and a Viewer on another. Platform administration is a separate authority and must not be inferred from trip membership.
 
-The PRD names six core entities. The membership, expense/split and event tables above are proposed supporting entities needed to model authorization, exact budget allocation and auditable analytics. They are design decisions for this implementation, not a verbatim reproduction of the source schema.
+The PRD names six core entities. The membership, expense/split and event tables above are supporting entities used to model authorization, exact budget allocation and auditable analytics.
