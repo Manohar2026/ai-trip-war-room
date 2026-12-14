@@ -66,7 +66,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"displayName\": \"Postman Test User\",\n  \"email\": \"postman.user@example.com\",\n  \"password\": \"TripWarRoom!2026\"\n}",
+              "raw": "{\n  \"displayName\": \"Postman Test User\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -87,6 +87,17 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uniqueEmail = `tripwarroom-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.com`;",
+                  "pm.environment.set('testEmail', uniqueEmail);",
+                  "pm.environment.set('testPassword', 'TripWarRoom!2026');"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
