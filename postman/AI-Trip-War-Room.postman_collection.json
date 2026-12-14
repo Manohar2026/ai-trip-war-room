@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "AI Trip War Room — Local API",
-    "description": "Local API requests for the AI Trip War Room backend. Start the Spring Boot application before running these requests. Authentication requests store returned tokens in the selected Postman environment.",
+    "description": "Local API requests for the AI Trip War Room backend. Start Spring Boot and PostgreSQL before running. The collection checks health, authentication, trip creation, invite-code joining and member-only trip details. Tokens and generated trip values are saved to the selected Postman environment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -235,7 +235,253 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Trip Management",
+      "item": [
+        {
+          "name": "Create trip",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"destination\": \"Lisbon, Portugal\",\n  \"startDate\": \"2027-04-10\",\n  \"endDate\": \"2027-04-14\",\n  \"totalBudget\": 1200,\n  \"currencyCode\": \"EUR\",\n  \"maxParticipants\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trip creation returns 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set('tripId', body.tripId);",
+                  "    pm.environment.set('inviteCode', body.inviteCode);",
+                  "}",
+                  "pm.test('Trip response contains ID and invite code', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.tripId).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.inviteCode).to.match(/^[A-Z2-9]{2}-[A-Z2-9]{4}$/);",
+                  "    pm.expect(body.status).to.eql('drafting');",
+                  "    pm.expect(body.participantCount).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
+        {
+          "name": "Register invited participant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Postman Invited User\",\n  \"email\": \"{{inviteeEmail}}\",\n  \"password\": \"{{inviteePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uniqueEmail = `tripwarroom-invitee-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.com`;",
+                  "pm.environment.set('inviteeEmail', uniqueEmail);",
+                  "pm.environment.set('inviteePassword', 'TripWarRoom!2026');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invitee registration returns 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set('inviteeAccessToken', body.accessToken);",
+                  "    pm.environment.set('inviteeRefreshToken', body.refreshToken);",
+                  "}",
+                  "pm.test('Invitee receives access and refresh tokens', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.refreshToken).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join trip with invite code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{inviteeAccessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inviteCode\": \"{{inviteCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "join"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Joining the trip returns 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('New participant joins as a Viewer', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.currentUserRole).to.eql('VIEWER');",
+                  "    pm.expect(body.tripId).to.eql(pm.environment.get('tripId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get trip details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trip details returns 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Leader sees both participants', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.participants).to.have.lengthOf(2);",
+                  "    pm.expect(body.currentUserRole).to.eql('LEADER');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cleanup",
+      "item": [
         {
           "name": "Logout",
           "request": {
@@ -280,6 +526,62 @@
                   "if (pm.response.code === 204) {",
                   "    pm.environment.unset('accessToken');",
                   "    pm.environment.unset('refreshToken');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout invited participant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{inviteeAccessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{inviteeRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invitee logout returns 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "    pm.environment.unset('inviteeAccessToken');",
+                  "    pm.environment.unset('inviteeRefreshToken');",
                   "}"
                 ]
               }
