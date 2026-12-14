@@ -13,4 +13,6 @@ public interface TripMembershipRepository extends JpaRepository<TripMembership, 
     List<TripMembership> findAllByTrip_Id(UUID tripId);
 
     boolean existsByTrip_IdAndUser_Id(UUID tripId, UUID userId);
+
+    long countByTrip_Id(UUID tripId);
 }
