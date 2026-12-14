@@ -111,7 +111,7 @@ Import these files into Postman:
 - [API collection](postman/AI-Trip-War-Room.postman_collection.json)
 - [Local environment template](postman/AI-Trip-War-Room.local.postman_environment.json)
 
-Select **AI Trip War Room — Local** as the active environment. The collection includes a health check and the registration, login, refresh and logout requests. It stores returned access/refresh tokens in the selected local environment. The registration request generates a unique test email on each run, so you can run the collection repeatedly.
+Select **AI Trip War Room — Local** as the active environment. The collection includes a health check, authentication, trip creation, a second test-account registration, invite-code joining and member-only trip retrieval. It creates a unique test email for both accounts, stores tokens and trip values in the selected environment, and logs both test accounts out in the final Cleanup folder.
 
 Run the requests in order, or use the Collection Runner to execute the full sequence. Start the API and PostgreSQL first.
 
@@ -119,7 +119,7 @@ Run the requests in order, or use the Collection Runner to execute the full sequ
 
 The initial foundation is in place: Spring Boot application entry point, PostgreSQL development service, Flyway migration, User/Trip/TripMembership entities and repositories, and unit tests for the first domain behavior. GitHub Actions Maven verification is passing.
 
-Implemented in the current foundation: user registration and login, signed short-lived JWT access tokens, rotating opaque refresh tokens, logout/revocation, and unit tests for authentication behavior. Not implemented yet: trip REST APIs, venue catalog, authenticated room WebSockets, itinerary concurrency, budget calculations, voting, AI Concierge, recommendations and analytics. A capability will not be marked complete until its behavior is implemented and tested.
+Implemented in the current foundation: user registration and login, signed short-lived JWT access tokens, rotating opaque refresh tokens, logout/revocation, and unit tests for authentication behavior. Implemented so far: authentication and trip creation/join/details APIs with trip-scoped membership checks. Not implemented yet: venue catalog, authenticated room WebSockets, itinerary concurrency, budget calculations, voting, AI Concierge, recommendations and analytics. A capability will not be marked complete until its behavior is implemented and tested.
 
 See [Architecture](docs/architecture.md), [Data Model](docs/data-model.md), [API Reference](docs/api.md) and [Implementation Roadmap](docs/roadmap.md).
 
