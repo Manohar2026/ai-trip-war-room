@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -74,15 +75,16 @@ class TripServiceTest {
         assertEquals(leaderId, response.leaderUserId());
         assertEquals(8, response.maxParticipants());
         assertEquals(1, response.participantCount());
-        assertEquals("^[A-Z2-9]{2}-[A-Z2-9]{4}$".matches(response.inviteCode()), false,
-                "The generated invite code should use the XX-XXXX shape");
-        assertEquals(6, response.inviteCode().replace("-", "").length());
+        assertTrue(response.inviteCode().matches("[A-Z2-9]{2}-[A-Z2-9]{4}"));
+
+        var tripCaptor = org.mockito.ArgumentCaptor.forClass(Trip.class);
+        verify(tripRepository).save(tripCaptor.capture());
+        assertEquals("Lisbon, Portugal", tripCaptor.getValue().getDestination());
+        assertEquals("USD", tripCaptor.getValue().getCurrencyCode());
 
         var membershipCaptor = org.mockito.ArgumentCaptor.forClass(TripMembership.class);
         verify(membershipRepository).save(membershipCaptor.capture());
         assertEquals(TripRole.LEADER, membershipCaptor.getValue().getRole());
-        assertEquals("USD", ((Trip) org.mockito.ArgumentCaptor.forClass(Trip.class)
-                .getValue()).getCurrencyCode());
     }
 
     @Test
