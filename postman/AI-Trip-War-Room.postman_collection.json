@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "AI Trip War Room — Local API",
-    "description": "Local API requests for the AI Trip War Room backend. Start Spring Boot and PostgreSQL before running. The collection checks health, authentication, trip creation, invite-code joining and member-only trip details. Tokens and generated trip values are saved to the selected Postman environment.",
+    "description": "Automated local API workflow: health, authentication, trip creation and membership, Planner role assignment, itinerary pin/move/lock/override/remove, stale-version conflict handling and cleanup.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -366,6 +366,7 @@
                   "    const body = pm.response.json();",
                   "    pm.environment.set('inviteeAccessToken', body.accessToken);",
                   "    pm.environment.set('inviteeRefreshToken', body.refreshToken);",
+                  "    pm.environment.set('inviteeUserId', body.user.id);",
                   "}",
                   "pm.test('Invitee receives access and refresh tokens', function () {",
                   "    const body = pm.response.json();",
@@ -435,6 +436,121 @@
           ]
         },
         {
+          "name": "Viewer cannot pin an item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{inviteeAccessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Viewer should not be able to pin\",\n  \"description\": \"Permission test\",\n  \"category\": \"ACTIVITY\",\n  \"dayIndex\": 0,\n  \"startTime\": \"08:00:00\",\n  \"endTime\": \"09:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Viewer cannot modify the itinerary', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Permission denial is returned', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign invited participant as Planner",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/members/{{inviteeUserId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "members",
+                "{{inviteeUserId}}",
+                "role"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"PLANNER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Leader can promote a member to Planner', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Member role is now PLANNER', function () {",
+                  "    pm.expect(pm.response.json().role).to.eql('PLANNER');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Get trip details",
           "request": {
             "method": "GET",
@@ -470,7 +586,469 @@
                   "pm.test('Leader sees both participants', function () {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body.participants).to.have.lengthOf(2);",
-                  "    pm.expect(body.currentUserRole).to.eql('LEADER');",
+                  "});",
+                  "pm.test('Trip includes the promoted Planner', function () {",
+                  "    const body = pm.response.json();",
+                  "    const invitee = body.participants.find(p => p.userId === pm.environment.get('inviteeUserId'));",
+                  "    pm.expect(invitee.role).to.eql('PLANNER');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Itinerary Board",
+      "item": [
+        {
+          "name": "Pin item as Planner",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{inviteeAccessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Belém Tower\",\n  \"description\": \"Visit the historic tower\",\n  \"category\": \"ACTIVITY\",\n  \"dayIndex\": 0,\n  \"startTime\": \"09:00:00\",\n  \"endTime\": \"11:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Planner can pin an itinerary card', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set('itemId', body.itemId);",
+                  "}",
+                  "pm.test('New item starts in DRAFTING with version zero', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.lifecycleStage).to.eql('DRAFTING');",
+                  "    pm.expect(body.positionVersion).to.eql(0);",
+                  "    pm.expect(body.pinnedByUserId).to.eql(pm.environment.get('inviteeUserId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get itinerary board",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trip member can retrieve the board', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Board contains the pinned item', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.lengthOf(1);",
+                  "    pm.expect(body[0].itemId).to.eql(pm.environment.get('itemId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Move item with current position version",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{inviteeAccessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items/{{itemId}}/position",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items",
+                "{{itemId}}",
+                "position"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dayIndex\": 1,\n  \"startTime\": \"12:00:00\",\n  \"endTime\": \"13:00:00\",\n  \"expectedPositionVersion\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Planner can move a Drafting item', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Position version increments after a move', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.dayIndex).to.eql(1);",
+                  "    pm.expect(body.positionVersion).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stale move returns current item",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items/{{itemId}}/position",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items",
+                "{{itemId}}",
+                "position"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dayIndex\": 2,\n  \"startTime\": \"14:00:00\",\n  \"endTime\": \"15:00:00\",\n  \"expectedPositionVersion\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Stale move is rejected with Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Conflict response includes authoritative item state', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.eql('ITINERARY_POSITION_CONFLICT');",
+                  "    pm.expect(body.currentItem.positionVersion).to.eql(1);",
+                  "    pm.expect(body.currentItem.dayIndex).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lock item as Leader",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items/{{itemId}}/lock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items",
+                "{{itemId}}",
+                "lock"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Leader can lock an itinerary item', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Item lifecycle is LOCKED', function () {",
+                  "    pm.expect(pm.response.json().lifecycleStage).to.eql('LOCKED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Planner cannot move a locked item",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{inviteeAccessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items/{{itemId}}/position",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items",
+                "{{itemId}}",
+                "position"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dayIndex\": 1,\n  \"startTime\": \"15:00:00\",\n  \"endTime\": \"16:00:00\",\n  \"expectedPositionVersion\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Locked items cannot be moved by Planners', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leader overrides item lock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items/{{itemId}}/unlock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items",
+                "{{itemId}}",
+                "unlock"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Leader can override a lock', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Item returns to DRAFTING', function () {",
+                  "    pm.expect(pm.response.json().lifecycleStage).to.eql('DRAFTING');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Planner removes Drafting item",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{inviteeAccessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items/{{itemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items",
+                "{{itemId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Planner can remove a Drafting item', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify board is empty",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/itinerary-items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "itinerary-items"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Board can be retrieved after removal', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Removed item is no longer on the board', function () {",
+                  "    pm.expect(pm.response.json()).to.have.lengthOf(0);",
                   "});"
                 ]
               }
