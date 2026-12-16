@@ -1,6 +1,7 @@
 package com.manohar.aitripwarroom.itinerary;
 
 import com.manohar.aitripwarroom.itinerary.dto.ItineraryItemResponse;
+import com.manohar.aitripwarroom.itinerary.dto.ItineraryPositionConflictResponse;
 import com.manohar.aitripwarroom.itinerary.dto.MoveItineraryItemRequest;
 import com.manohar.aitripwarroom.itinerary.dto.PinItineraryItemRequest;
 import jakarta.validation.Valid;
@@ -64,7 +65,7 @@ public class ItineraryController {
         UUID userId = authenticatedUserId(jwt);
         return Mono.fromCallable(() -> itineraryService.moveItem(userId, tripId, itemId, request))
                 .subscribeOn(Schedulers.boundedElastic())
-                .map(ResponseEntity::ok)
+                .<ResponseEntity<?>>map(response -> ResponseEntity.ok(response))
                 .onErrorResume(
                         ItineraryPositionConflictException.class,
                         exception -> Mono.just(ResponseEntity.status(HttpStatus.CONFLICT)
