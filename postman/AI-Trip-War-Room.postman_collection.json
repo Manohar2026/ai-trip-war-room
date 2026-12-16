@@ -486,6 +486,11 @@
                   "pm.test('Permission denial is returned', function () {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body.status).to.eql(403);",
+                  "});",
+                  "pm.test('Permission error has a stable error code', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.eql('FORBIDDEN');",
+                  "    pm.expect(body.message).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -817,6 +822,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Stale move is rejected with Conflict', function () {",
+                  "pm.test('Conflict response includes numeric HTTP status', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(409);",
+                  "});",
                   "    pm.response.to.have.status(409);",
                   "});",
                   "pm.test('Conflict response includes authoritative item state', function () {",
@@ -923,6 +932,12 @@
                 "exec": [
                   "pm.test('Locked items cannot be moved by Planners', function () {",
                   "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Locked-item conflict has a stable error body', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(409);",
+                  "    pm.expect(body.error).to.eql('CONFLICT');",
+                  "    pm.expect(body.message).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
