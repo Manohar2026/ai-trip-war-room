@@ -160,6 +160,80 @@ A successful response contains the trip details and participant list. New partic
 
 Only existing members can read trip details. A non-member receives `403 Forbidden`; an unknown trip receives `404 Not Found`. The response includes each participant's user ID, display name, trip role and join timestamp. The invite code is not returned from this endpoint.
 
+## Collaborative Itinerary Board
+
+All board endpoints require a valid access token and trip membership. Trip membership roles are scoped to one trip.
+
+### Assign a trip role
+
+`PUT /api/v1/trips/{tripId}/members/{memberUserId}/role`
+
+Only the current Trip Leader can change another member's role. The endpoint accepts `VIEWER` or `PLANNER`; Leader transfer is deliberately a separate administrative operation.
+
+Request:
+
+```json
+{
+  "role": "PLANNER"
+}
+```
+
+### Get the board
+
+`GET /api/v1/trips/{tripId}/itinerary-items`
+
+Returns the trip's itinerary cards ordered by `dayIndex` and `startTime`. `dayIndex` is zero-based relative to the trip start date.
+
+### Pin an item
+
+`POST /api/v1/trips/{tripId}/itinerary-items`
+
+Creating an itinerary card is the pin action. A new item starts in `DRAFTING`, is pinned by the authenticated caller, and receives `positionVersion = 0`.
+
+Request:
+
+```json
+{
+  "title": "Belém Tower",
+  "description": "Visit the historic tower",
+  "category": "ACTIVITY",
+  "dayIndex": 0,
+  "startTime": "09:00:00",
+  "endTime": "11:00:00"
+}
+```
+
+Allowed categories: `ACTIVITY`, `LODGING`, `DINING`, `TRANSPORT`, `OTHER`. The day index must be within the trip's date range, and the end time must be later than the start time. The venue catalogue is a later milestone, so `venueId` is currently nullable and can be linked once the venue module exists.
+
+### Move an item
+
+`PATCH /api/v1/trips/{tripId}/itinerary-items/{itemId}/position`
+
+A client must send the `positionVersion` it last read. The server performs an atomic compare-and-set update and increments the version only when the supplied version matches the current version.
+
+Request:
+
+```json
+{
+  "dayIndex": 1,
+  "startTime": "12:00:00",
+  "endTime": "13:00:00",
+  "expectedPositionVersion": 0
+}
+```
+
+A successful response contains the new position and incremented `positionVersion`. When the version is stale, the server returns `409 Conflict` with an `ITINERARY_POSITION_CONFLICT` error and the authoritative `currentItem` so the client can reconcile before retrying. If another request wins between the initial read and the database update, the losing request receives the same conflict shape.
+
+### Lock, override and remove
+
+| Method | Path | Purpose | Success |
+|---|---|---|---|
+| POST | `/api/v1/trips/{tripId}/itinerary-items/{itemId}/lock` | Leader locks an item | 200 |
+| POST | `/api/v1/trips/{tripId}/itinerary-items/{itemId}/unlock` | Leader overrides a lock and returns the item to Drafting | 200 |
+| DELETE | `/api/v1/trips/{tripId}/itinerary-items/{itemId}` | Planner/Leader removes a Drafting item | 204 |
+
+Viewers can read the board but cannot pin or move items. Planners and Leaders can pin and move Drafting items. Only the Leader can lock or override a lock. A locked item cannot be moved or removed until the Leader unlocks it. The `VOTING` lifecycle stage is part of the state model; transitions through the voting workflow will be added with the voting milestone.
+
 ## Health
 
 `GET /actuator/health` is public and provides the application health response.
@@ -168,8 +242,8 @@ Only existing members can read trip details. A non-member receives `403 Forbidde
 
 - `400 Bad Request`: invalid request body, invalid UUID path value, or end date before start date.
 - `401 Unauthorized`: invalid credentials, invalid/revoked/expired refresh token, missing/invalid access token, or authenticated user account not found.
-- `403 Forbidden`: a valid authenticated user who is not a member requests trip details.
+- `403 Forbidden`: a non-member requests trip or board data, a Viewer attempts to modify the board, or a non-Leader attempts to lock an item or change member roles.
 - `404 Not Found`: unknown trip ID or invite code.
-- `409 Conflict`: duplicate registration, full trip, or attempt to join a finalized trip.
+- `409 Conflict`: duplicate registration, full trip, attempt to join a finalized trip, attempted mutation of a non-Drafting item, or a stale itinerary position version.
 
 The exact framework-generated validation/error JSON may evolve as the API error response format is standardized.
