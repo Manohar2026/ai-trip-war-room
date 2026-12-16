@@ -246,4 +246,33 @@ Viewers can read the board but cannot pin or move items. Planners and Leaders ca
 - `404 Not Found`: unknown trip ID or invite code.
 - `409 Conflict`: duplicate registration, full trip, attempt to join a finalized trip, attempted mutation of a non-Drafting item, or a stale itinerary position version.
 
-The exact framework-generated validation/error JSON may evolve as the API error response format is standardized.
+Itinerary service errors use a stable JSON shape so the React client and other consumers do not need to parse framework-specific error responses.
+
+Permission and lifecycle errors return:
+
+```json
+{
+  "status": 403,
+  "error": "FORBIDDEN",
+  "message": "The Viewer role cannot modify the itinerary board"
+}
+```
+
+For a locked-item move, the HTTP status and JSON `status` are both `409`, and `error` is `CONFLICT`.
+
+A stale position version returns the same status/message fields plus the authoritative item:
+
+```json
+{
+  "error": "ITINERARY_POSITION_CONFLICT",
+  "message": "The item changed since you last read it. Reconcile using currentItem and retry.",
+  "currentItem": {
+    "itemId": "<item-uuid>",
+    "positionVersion": 1,
+    "dayIndex": 1
+  },
+  "status": 409
+}
+```
+
+The `currentItem` object also includes the remaining itinerary card fields documented by the board response.
